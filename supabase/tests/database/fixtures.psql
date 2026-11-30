@@ -1,0 +1,56 @@
+-- Shared fixture for the pgTAP tests, included with `\ir fixtures.psql`.
+-- It runs inside each test file's transaction, so everything is rolled back afterwards.
+--
+-- People (synthetic):
+--   alice  11111111-...  member
+--   bob    22222222-...  member
+--   carol  33333333-...  member, admin
+--   dave   44444444-...  logged-in auth user WITHOUT a profile (not a member)
+--
+-- Items:
+--   alice_socks  a...0a  owned by alice, claimed by bob
+--   alice_book   a...0b  owned by alice, unclaimed
+--   bob_game     b...0a  owned by bob,   claimed by carol
+--   bob_phones   b...0b  owned by bob,   unclaimed
+--
+-- Identity switches (psql variables, use as a statement on their own line):
+--   :as_alice  :as_bob  :as_carol  :as_dave  :as_anon  :as_superuser
+
+\set QUIET on
+
+-- Start from a clean slate regardless of seed data (rolled back at the end).
+delete from auth.users;
+
+insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, email_confirmed_at, created_at, updated_at)
+values
+  ('00000000-0000-0000-0000-000000000000', '11111111-1111-4111-8111-111111111111', 'authenticated', 'authenticated',
+   'alice@test.local', '{"display_name":"Alice"}', now(), now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '22222222-2222-4222-8222-222222222222', 'authenticated', 'authenticated',
+   'bob@test.local', '{"display_name":"Bob"}', now(), now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '33333333-3333-4333-8333-333333333333', 'authenticated', 'authenticated',
+   'carol@test.local', '{"display_name":"Carol"}', now(), now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '44444444-4444-4444-8444-444444444444', 'authenticated', 'authenticated',
+   'dave@test.local', '{"display_name":"Dave"}', now(), now(), now());
+
+-- Dave has an auth account but is not on the family list.
+delete from public.profiles where id = '44444444-4444-4444-8444-444444444444';
+update public.profiles set is_admin = true where id = '33333333-3333-4333-8333-333333333333';
+
+insert into public.items (id, owner_id, title, url) values
+  ('a0000000-0000-4000-8000-00000000000a', '11111111-1111-4111-8111-111111111111', 'Warm socks', 'https://example.com/socks'),
+  ('a0000000-0000-4000-8000-00000000000b', '11111111-1111-4111-8111-111111111111', 'A cookbook', null),
+  ('b0000000-0000-4000-8000-00000000000a', '22222222-2222-4222-8222-222222222222', 'Board game', null),
+  ('b0000000-0000-4000-8000-00000000000b', '22222222-2222-4222-8222-222222222222', 'Headphones', null);
+
+insert into public.claims (item_id, claimed_by) values
+  ('a0000000-0000-4000-8000-00000000000a', '22222222-2222-4222-8222-222222222222'),
+  ('b0000000-0000-4000-8000-00000000000a', '33333333-3333-4333-8333-333333333333');
+
+\set as_alice 'reset role; set local request.jwt.claims to ''{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}''; set local role authenticated;'
+\set as_bob 'reset role; set local request.jwt.claims to ''{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}''; set local role authenticated;'
+\set as_carol 'reset role; set local request.jwt.claims to ''{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated"}''; set local role authenticated;'
+\set as_dave 'reset role; set local request.jwt.claims to ''{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}''; set local role authenticated;'
+\set as_anon 'reset role; set local request.jwt.claims to ''{"role":"anon"}''; set local role anon;'
+\set as_superuser 'reset role;'
+
+\set QUIET off
