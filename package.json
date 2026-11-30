@@ -1,0 +1,35 @@
+{
+  "name": "xmas-list-2026",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Invite-only family Christmas wishlist",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "check:secrets": "node --env-file-if-exists=.env scripts/check-secrets.mjs",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "members:add": "node --env-file=.env scripts/add-members.ts",
+    "members:remove": "node --env-file=.env scripts/remove-member.ts",
+    "members:admin": "node --env-file=.env scripts/make-admin.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "supabase": "3.4.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+supabase/.env
+supabase/.env.*
+
+# Real family data (emails). Only family.example.json is committed.
+family.json
+
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/
+
+# OS / editor noise
+.DS_Store
+*.log
+.vscode/
+.idea/
