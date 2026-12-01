@@ -1,0 +1,567 @@
+/* Family Wishlist: mobile first, paper cards on a winter night sky. */
+
+:root {
+  --night-0: #070f1c;
+  --night-1: #0b1626;
+  --night-2: #13233d;
+  --night-3: #1d3457;
+  --snow: #f3f6fb;
+  --snow-soft: #c9d4e4;
+  --paper: #fbf5ea;
+  --paper-2: #f1e7d4;
+  --paper-edge: #dccfb6;
+  --ink: #231f1a;
+  --ink-soft: #5b5348;
+  --red: #b3302a;
+  --red-dark: #8c221d;
+  --green: #2c6a48;
+  --green-soft: #e1efe6;
+  --gold: #e9b754;
+  --radius: 14px;
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 10px 28px rgb(0 0 0 / 0.28);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--snow);
+  background: var(--night-1);
+}
+
+/* The night sky stays put while the page scrolls. A fixed layer rather than
+   background-attachment: fixed, which iOS Safari ignores. Also the fallback
+   when the WebGL snow can't run. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, var(--night-0) 0%, var(--night-2) 55%, var(--night-3) 100%);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  line-height: 1.2;
+  margin: 0 0 0.4em;
+}
+
+p {
+  margin: 0 0 0.75em;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ---- Banner ------------------------------------------------------------ */
+
+.sky-banner {
+  position: relative;
+  height: 140px;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 max(16px, env(safe-area-inset-left)) 14px;
+  padding-top: env(safe-area-inset-top);
+  overflow: hidden;
+  /* A few printed stars over the night sky; the 3D sleigh lands in step 4b. */
+  background:
+    radial-gradient(1.5px 1.5px at 12% 22%, var(--snow) 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 48%, var(--snow-soft) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 46% 16%, var(--snow) 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 38%, var(--snow-soft) 50%, transparent 51%),
+    radial-gradient(2px 2px at 78% 20%, var(--gold) 50%, transparent 51%),
+    radial-gradient(1px 1px at 90% 52%, var(--snow-soft) 50%, transparent 51%),
+    linear-gradient(180deg, var(--night-0), var(--night-1));
+}
+
+.sky-banner h1 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: clamp(1.7rem, 7vw, 2.4rem);
+  letter-spacing: 0.01em;
+  color: var(--paper);
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.6);
+}
+
+/* ---- Layout ------------------------------------------------------------ */
+
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+
+.loading {
+  color: var(--snow-soft);
+  padding: 24px 0;
+  text-align: center;
+}
+
+.whoami {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--snow-soft);
+  font-size: 0.95rem;
+}
+
+.whoami-name {
+  color: var(--snow);
+  font-weight: 600;
+}
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 4px -16px 16px;
+  padding: 8px 16px;
+  background: rgb(11 22 38 / 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 999px;
+  color: var(--snow);
+  text-decoration: none;
+  font-weight: 600;
+  border: 1.5px solid rgb(243 246 251 / 0.25);
+}
+
+.tab[aria-current='page'] {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--paper);
+}
+
+/* ---- Cards ------------------------------------------------------------- */
+
+.card {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.card h2 {
+  font-size: 1.5rem;
+}
+
+.card h3 {
+  font-size: 1.15rem;
+}
+
+.intro p {
+  color: var(--ink-soft);
+}
+
+.empty {
+  color: var(--snow-soft);
+  text-align: center;
+  padding: 12px 0;
+}
+
+.card .empty {
+  color: var(--ink-soft);
+}
+
+.list-heading {
+  color: var(--snow-soft);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 20px 0 10px;
+}
+
+/* ---- Items ------------------------------------------------------------- */
+
+.item {
+  border-left: 5px solid var(--red);
+}
+
+.item-title {
+  overflow-wrap: anywhere;
+}
+
+.item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.95rem;
+}
+
+.price {
+  font-weight: 600;
+}
+
+.item-link {
+  color: var(--red-dark);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.item-notes {
+  color: var(--ink-soft);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.item.is-claimed {
+  border-left-color: var(--paper-edge);
+  background: var(--paper-2);
+}
+
+.item.is-claimed .item-title {
+  color: var(--ink-soft);
+}
+
+.item.is-mine {
+  border-left-color: var(--green);
+}
+
+.claim-row,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+
+.admin-slot {
+  display: contents;
+}
+
+/* Admin removal is a rare tidy-up action: keep it small and out of the way. */
+.admin-slot > .btn.quiet {
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.confirm-text {
+  font-weight: 600;
+  flex-basis: 100%;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--paper-edge);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.badge.mine {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+/* ---- Family ------------------------------------------------------------ */
+
+.person {
+  margin-bottom: 12px;
+}
+
+.person > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--night-3);
+  border: 1.5px solid rgb(243 246 251 / 0.18);
+  cursor: pointer;
+  list-style: none;
+}
+
+.person > summary::-webkit-details-marker {
+  display: none;
+}
+
+.person > summary::after {
+  content: '▾';
+  color: var(--gold);
+  transition: transform 0.15s ease;
+}
+
+.person[open] > summary {
+  margin-bottom: 10px;
+}
+
+.person[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.person-name {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.person-count {
+  margin-left: auto;
+  color: var(--snow-soft);
+  font-size: 0.9rem;
+}
+
+.shopping ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.shopping li {
+  margin-bottom: 4px;
+}
+
+/* ---- Forms ------------------------------------------------------------- */
+
+.field {
+  margin-bottom: 14px;
+}
+
+.field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+input,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  /* 16px stops iOS from zooming into the field. */
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid #c9bca3;
+  border-radius: 10px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.code-input {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 1.6rem;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+
+.hint {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  margin: 4px 0 0;
+}
+
+.error {
+  color: var(--red-dark);
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin: 6px 0 0;
+}
+
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.name-form {
+  width: 100%;
+}
+
+/* ---- Buttons ----------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.btn.small {
+  padding: 0 16px;
+}
+
+.btn.block {
+  display: flex;
+  width: 100%;
+}
+
+.btn.primary {
+  background: var(--red);
+  color: #fff;
+}
+
+.btn.primary:hover {
+  background: var(--red-dark);
+}
+
+.btn.secondary {
+  background: var(--paper-2);
+  color: var(--ink);
+  border-color: var(--paper-edge);
+}
+
+.btn.danger {
+  background: var(--red-dark);
+  color: #fff;
+}
+
+.btn.quiet {
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.btn.link {
+  background: none;
+  padding: 0 4px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.add-slot {
+  margin-bottom: 14px;
+}
+
+/* ---- Login ------------------------------------------------------------- */
+
+.login {
+  margin-top: 8px;
+}
+
+.login form {
+  margin-top: 12px;
+}
+
+.login .status {
+  overflow-wrap: anywhere;
+}
+
+.login-extra {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  justify-items: center;
+}
+
+.login-extra .btn.link {
+  color: var(--ink-soft);
+}
+
+/* ---- Toast ------------------------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(92vw, 480px);
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--night-0);
+  color: var(--snow);
+  border: 1.5px solid var(--gold);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+}
+
+.toast[data-kind='error'] {
+  border-color: var(--red);
+}
+
+/* ---- Larger screens ---------------------------------------------------- */
+
+@media (min-width: 720px) {
+  .sky-banner {
+    height: 180px;
+    justify-content: center;
+  }
+
+  .card {
+    padding: 20px 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

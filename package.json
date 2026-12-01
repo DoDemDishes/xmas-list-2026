@@ -17,6 +17,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
+    "db:types": "supabase gen types typescript --schema public > src/database.types.ts",
     "members:add": "node --env-file=.env scripts/add-members.ts",
     "members:remove": "node --env-file=.env scripts/remove-member.ts",
     "members:admin": "node --env-file=.env scripts/make-admin.ts"

@@ -3,7 +3,8 @@
 //   node --env-file-if-exists=.env scripts/check-secrets.mjs
 //
 // Checks every file in dist/ for:
-//   - new-style secret keys (sb_secret_...)
+//   - new-style secret keys (sb_secret_ followed by a key body; supabase-js itself
+//     contains the bare prefix in its key-format check, which is fine)
 //   - any JWT whose payload role is not "anon" (e.g. a legacy service_role key)
 //   - the literal value of SUPABASE_SERVICE_ROLE_KEY, when it is set in the environment
 //   - the variable name SUPABASE_SERVICE_ROLE_KEY (frontend code should never reference it)
@@ -46,7 +47,7 @@ for (const file of files) {
   const text = readFileSync(file, 'latin1');
   const where = relative(process.cwd(), file);
 
-  if (text.includes('sb_secret_')) problems.push(`${where}: contains an sb_secret_ key`);
+  if (/sb_secret_[A-Za-z0-9_-]{16,}/.test(text)) problems.push(`${where}: contains an sb_secret_ key`);
   if (text.includes('SUPABASE_SERVICE_ROLE_KEY')) problems.push(`${where}: references SUPABASE_SERVICE_ROLE_KEY`);
   if (realServiceKey && text.includes(realServiceKey)) problems.push(`${where}: contains the service role key value`);
 
