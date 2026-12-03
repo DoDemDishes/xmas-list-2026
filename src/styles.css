@@ -78,6 +78,25 @@ p {
   outline-offset: 2px;
 }
 
+/* ---- Background snow ---------------------------------------------------- */
+
+/* Fixed behind everything; the CSS gradient above shows if WebGL is off. */
+#bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+#bg.is-ready {
+  opacity: 1;
+}
+
 /* ---- Banner ------------------------------------------------------------ */
 
 .sky-banner {
@@ -88,15 +107,30 @@ p {
   padding: 0 max(16px, env(safe-area-inset-left)) 14px;
   padding-top: env(safe-area-inset-top);
   overflow: hidden;
-  /* A few printed stars over the night sky; the 3D sleigh lands in step 4b. */
+  /* Printed stars. The night sky itself is the page background, so the snow falls behind the banner too.
+     The papercraft sleigh canvas (src/banner/sleigh.ts) is added on top once it's ready. */
   background:
     radial-gradient(1.5px 1.5px at 12% 22%, var(--snow) 50%, transparent 51%),
     radial-gradient(1px 1px at 28% 48%, var(--snow-soft) 50%, transparent 51%),
     radial-gradient(1.5px 1.5px at 46% 16%, var(--snow) 50%, transparent 51%),
     radial-gradient(1px 1px at 63% 38%, var(--snow-soft) 50%, transparent 51%),
     radial-gradient(2px 2px at 78% 20%, var(--gold) 50%, transparent 51%),
-    radial-gradient(1px 1px at 90% 52%, var(--snow-soft) 50%, transparent 51%),
-    linear-gradient(180deg, var(--night-0), var(--night-1));
+    radial-gradient(1px 1px at 90% 52%, var(--snow-soft) 50%, transparent 51%);
+}
+
+.sky-banner-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: banner-in 0.8s ease-out both;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .sky-banner h1 {
@@ -563,5 +597,6 @@ textarea[aria-invalid='true'] {
   *::before,
   *::after {
     transition: none !important;
+    animation: none !important;
   }
 }

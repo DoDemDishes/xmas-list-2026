@@ -126,3 +126,32 @@ async function logOut(): Promise<void> {
   // 'local' only ends this device's session; your phone stays logged in.
   await supabase.auth.signOut({ scope: 'local' });
 }
+
+// ---- Decoration --------------------------------------------------------------
+// The snow and the papercraft sleigh are lazy chunks (three.js lives there), loaded once the page has
+// painted and the browser is idle, so they never hold up the login form or the lists. Data Saver skips them.
+
+function startDecor(): void {
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (saveData) return;
+  const snowCanvas = document.querySelector<HTMLCanvasElement>('#bg');
+  const banner = document.querySelector<HTMLElement>('.sky-banner');
+  if (snowCanvas) {
+    import('./background/snow')
+      .then(({ startSnow }) => startSnow(snowCanvas))
+      .catch((error: unknown) => console.info('Snow is off.', error));
+  }
+  if (banner) {
+    import('./banner/sleigh')
+      .then(({ startSleigh }) => startSleigh(banner))
+      .catch((error: unknown) => console.info('Sleigh banner is off.', error));
+  }
+}
+
+function whenIdle(fn: () => void): void {
+  if ('requestIdleCallback' in window) window.requestIdleCallback(fn, { timeout: 2500 });
+  else setTimeout(fn, 400);
+}
+
+if (document.readyState === 'complete') whenIdle(startDecor);
+else window.addEventListener('load', () => whenIdle(startDecor), { once: true });

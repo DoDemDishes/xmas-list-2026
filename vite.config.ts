@@ -48,6 +48,8 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022',
       sourcemap: false,
+      // three.js is one ~560 kB chunk, loaded lazily after the page is idle (see startDecor in main.ts).
+      chunkSizeWarningLimit: 600,
     },
   };
 });
