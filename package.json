@@ -9,18 +9,22 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "check:secrets": "node --env-file-if-exists=.env scripts/check-secrets.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --schema public > src/database.types.ts",
-    "members:add": "node --env-file=.env scripts/add-members.ts",
-    "members:remove": "node --env-file=.env scripts/remove-member.ts",
-    "members:admin": "node --env-file=.env scripts/make-admin.ts"
+    "members:add": "node --disable-warning=ExperimentalWarning --env-file=.env scripts/add-members.ts",
+    "members:remove": "node --disable-warning=ExperimentalWarning --env-file=.env scripts/remove-member.ts",
+    "members:admin": "node --disable-warning=ExperimentalWarning --env-file=.env scripts/make-admin.ts",
+    "members:add:hosted": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/add-members.ts",
+    "members:remove:hosted": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/remove-member.ts",
+    "members:admin:hosted": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/make-admin.ts",
+    "go-live": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/go-live.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
