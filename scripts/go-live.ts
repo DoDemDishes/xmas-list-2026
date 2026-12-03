@@ -98,8 +98,13 @@ if (!project.region?.startsWith('eu-') && !flag('allow-non-eu')) {
 // ---- 3. Is the database empty? ----------------------------------------------------------------------------
 step("Checking the project's database is empty");
 const res = await fetch(`${url}/rest/v1/`, { headers: { apikey: serviceKey, Accept: 'application/openapi+json' } });
-if (!res.ok) fail(`Couldn't reach ${url}/rest/v1/ (HTTP ${res.status}). Check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.`);
-const spec = (await res.json()) as { paths?: Record<string, unknown> };
+if (!res.ok && !flag('force')) {
+  fail(
+    `Couldn't read the schema at ${url}/rest/v1/ (HTTP ${res.status}). Check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.\n` +
+      "If they're right, look in the dashboard's Table Editor: if the public schema is empty, rerun with --force.",
+  );
+}
+const spec = (res.ok ? await res.json() : {}) as { paths?: Record<string, unknown> };
 const exposed = Object.keys(spec.paths ?? {})
   .filter((p) => p !== '/')
   .map((p) => p.replace(/^\/(rpc\/)?/, ''));
