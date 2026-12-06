@@ -8,7 +8,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
  */
 function contentSecurityPolicy(supabaseUrl: string | undefined): Plugin {
   return {
-    name: 'wishlist-csp',
+    name: 'site-csp',
     apply: 'build',
     transformIndexHtml() {
       if (!supabaseUrl) throw new Error('VITE_SUPABASE_URL must be set to build the site');

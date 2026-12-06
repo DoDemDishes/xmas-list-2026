@@ -1,6 +1,6 @@
 -- Local development seed: SYNTHETIC people only (never real family data).
--- Applied by `npm run db:reset`. Log in as any of them on the local site;
--- the 6-digit code shows up in Mailpit (http://127.0.0.1:54324).
+-- Applied by `npm run db:reset`. Sign-in is Google only, so logging in as them locally needs the
+-- local Google setup described in the README.
 --
 --   alice@example.com  "Alice"
 --   bob@example.com    "Bob"

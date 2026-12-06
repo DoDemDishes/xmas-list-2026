@@ -1,289 +1,113 @@
-import { isAuthApiError } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
-import { busy, field, h } from '../dom';
+import { busy, h } from '../dom';
 
-// Two steps: email → 6-digit code. No magic links anywhere.
-//
-// Every email gets the same message, whether or not it's on the family list.
-// (Supabase's API does answer unknown emails differently, so this hides
-// membership from the page, not from someone reading network traffic. See
-// the README.)
+// "Sign in with Google" is the only way in. The project allows no sign-ups: Google proves who you are, and
+// Supabase lets you in only if that Google account's email address was added with scripts/add-members.ts
+// (Supabase then links the Google sign-in to the member's existing account). Anyone else is sent back here
+// with error_code=signup_disabled, so they learn only that *their own* Google account isn't on the list.
 
-const SENT_MESSAGE = "If you're on the family list, a code is on its way";
-const CODE_LIFETIME_MS = 60 * 60 * 1000;
-const RESEND_GAP_S = 60;
-const PENDING_KEY = 'wishlist.pendingLogin';
+export type LoginProblem = 'not-on-list' | 'cancelled' | 'failed';
 
-// Remember the step-2 state for this tab, so switching to the mail app on a
-// phone (which can reload the page) doesn't throw you back to step 1.
-type Pending = { email: string; sentAt: number; resendAt: number };
-
-function readPending(): Pending | null {
-  try {
-    const raw = sessionStorage.getItem(PENDING_KEY);
-    if (!raw) return null;
-    const p = JSON.parse(raw) as Partial<Pending>;
-    if (typeof p.email !== 'string' || typeof p.sentAt !== 'number' || typeof p.resendAt !== 'number') {
-      return null;
-    }
-    if (Date.now() - p.sentAt > CODE_LIFETIME_MS) return null;
-    return { email: p.email, sentAt: p.sentAt, resendAt: p.resendAt };
-  } catch {
-    return null;
-  }
+/**
+ * If Supabase sent the browser back here after a failed sign-in, works out what went wrong and tidies the
+ * address bar. Call it once at start-up. Only known error codes are mapped to our own fixed wording: the
+ * error text in the URL is never shown, because anyone can craft a link to this page with any text in it.
+ */
+export function takeLoginProblem(): LoginProblem | null {
+  const query = new URLSearchParams(location.search);
+  const fragment = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const read = (key: string): string | null => query.get(key) ?? fragment.get(key);
+  const error = read('error');
+  const code = read('error_code');
+  if (!error && !code) return null;
+  history.replaceState(null, '', location.pathname);
+  if (code === 'signup_disabled') return 'not-on-list';
+  if (error === 'access_denied') return 'cancelled';
+  return 'failed';
 }
 
-function writePending(p: Pending): void {
-  try {
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify(p));
-  } catch {
-    // Private mode etc.: the flow still works, it just won't survive a reload.
-  }
-}
-
-export function clearPendingLogin(): void {
-  try {
-    sessionStorage.removeItem(PENDING_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-type SendResult =
-  | { kind: 'sent' }
-  | { kind: 'wait'; seconds: number }
-  | { kind: 'invalid' }
-  | { kind: 'offline' }
-  | { kind: 'server' };
-
-async function sendCode(email: string): Promise<SendResult> {
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: false },
-  });
-  if (!error) return { kind: 'sent' };
-  if (!isAuthApiError(error) || !error.status) return { kind: 'offline' };
-  if (error.status === 429) {
-    const match = /(\d+)\s*second/i.exec(error.message);
-    return { kind: 'wait', seconds: match ? Number(match[1]) : RESEND_GAP_S };
-  }
-  if (error.status >= 500) return { kind: 'server' };
-  if (error.code === 'validation_failed' || error.code === 'email_address_invalid') {
-    return { kind: 'invalid' };
-  }
-  // Unknown email (otp_disabled) and anything else: same answer as success.
-  return { kind: 'sent' };
-}
-
-function messageFor(result: Exclude<SendResult, { kind: 'sent' }>): string {
-  switch (result.kind) {
-    case 'wait':
-      return `A code was sent very recently. You can ask for another in ${result.seconds} seconds.`;
-    case 'invalid':
-      return "That doesn't look like an email address.";
-    case 'offline':
-      return "Can't reach the server. Check your connection and try again.";
-    case 'server':
-      return "We couldn't send the email just now. Please try again in a few minutes.";
-  }
-}
-
-export function renderLogin(root: HTMLElement): void {
-  const pending = readPending();
-  if (pending) renderCodeStep(root, pending);
-  else renderEmailStep(root);
-}
-
-function renderEmailStep(root: HTMLElement, prefill = ''): void {
-  const input = h('input', {
-    type: 'email',
-    name: 'email',
-    autocomplete: 'email',
-    inputmode: 'email',
-    autocapitalize: 'off',
-    spellcheck: 'false',
-    required: true,
-    value: prefill,
-  });
-  const email = field('Your email', input);
-  const submit = h('button', { type: 'submit', class: 'btn primary block' }, 'Send me a code');
-
-  const form = h(
-    'form',
-    {
-      novalidate: true,
-      on: {
-        submit: (event) => {
-          event.preventDefault();
-          const value = input.value.trim().toLowerCase();
-          if (!value || !input.checkValidity()) {
-            email.setError('Please enter your email address.');
-            input.focus();
-            return;
-          }
-          email.setError(null);
-          void busy(submit, async () => {
-            const result = await sendCode(value);
-            if (result.kind === 'sent') {
-              const now = Date.now();
-              const p = { email: value, sentAt: now, resendAt: now + RESEND_GAP_S * 1000 };
-              writePending(p);
-              renderCodeStep(root, p);
-            } else if (result.kind === 'wait') {
-              // A code went out moments ago; let them type it in.
-              const now = Date.now();
-              const p = { email: value, sentAt: now, resendAt: now + result.seconds * 1000 };
-              writePending(p);
-              renderCodeStep(root, p, 'A code was sent very recently. Use the one in your inbox.');
-            } else {
-              email.setError(messageFor(result));
-            }
-          });
-        },
-      },
+async function startGoogleSignIn(): Promise<boolean> {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      // Back to the front page of this site; supabase-js finishes the sign-in from the ?code= it brings.
+      redirectTo: new URL(import.meta.env.BASE_URL, location.origin).href,
+      // Always show Google's account chooser, so someone with a work and a personal account can pick.
+      queryParams: { prompt: 'select_account' },
     },
-    email.el,
-    submit,
-  );
-
-  root.replaceChildren(
-    h(
-      'section',
-      { class: 'card login', 'aria-labelledby': 'login-title' },
-      h('h2', { id: 'login-title' }, 'Log in'),
-      h('p', null, "Enter the email address the family has for you. We'll send you a 6-digit code."),
-      form,
-    ),
-  );
-  input.focus();
+  });
+  // On success the browser is already on its way to Google.
+  return !error;
 }
 
-function renderCodeStep(root: HTMLElement, pending: Pending, note?: string): void {
-  let state = pending;
-  let verifying = false;
+export function renderLogin(root: HTMLElement, problem: LoginProblem | null = null): void {
+  const failure = h('p', { class: 'error', role: 'alert' });
+  failure.hidden = true;
+  const showFailure = (text: string): void => {
+    failure.textContent = text;
+    failure.hidden = false;
+  };
 
-  const status = h('p', { class: 'status', role: 'status' }, `${SENT_MESSAGE} to `, h('strong', null, state.email), '.');
-  const input = h('input', {
-    type: 'text',
-    name: 'code',
-    inputmode: 'numeric',
-    autocomplete: 'one-time-code',
-    pattern: '[0-9]*',
-    enterkeyhint: 'go',
-    class: 'code-input',
-    required: true,
-  });
-  const code = field('6-digit code', input, note ?? 'It can take a minute to arrive. Check spam too.');
-  const submit = h('button', { type: 'submit', class: 'btn primary block' }, 'Log in');
-  const resend = h('button', { type: 'button', class: 'btn secondary block' }, 'Send a new code');
-  const back = h('button', { type: 'button', class: 'btn link' }, 'Use a different email');
-
-  async function verify(): Promise<void> {
-    const token = input.value.replace(/\D/g, '');
-    if (token.length !== 6) {
-      code.setError('The code has 6 digits.');
-      input.focus();
-      return;
-    }
-    if (verifying) return;
-    verifying = true;
-    code.setError(null);
-    await busy(submit, async () => {
-      const { error } = await supabase.auth.verifyOtp({ email: state.email, token, type: 'email' });
-      if (!error) return; // main.ts takes over via onAuthStateChange.
-      if (isAuthApiError(error) && error.status === 429) {
-        code.setError('Too many tries. Please wait a few minutes and try again.');
-      } else if (!isAuthApiError(error) || !error.status) {
-        code.setError("Can't reach the server. Check your connection and try again.");
-      } else {
-        code.setError("That code didn't work. Use the code from the newest email, or send a new one.");
-        input.select();
+  const button = h(
+    'button',
+    { type: 'button', class: 'btn google block' },
+    googleMark(),
+    problem === 'not-on-list' ? 'Try another Google account' : 'Continue with Google',
+  );
+  button.addEventListener('click', () => {
+    failure.hidden = true;
+    void busy(button, async () => {
+      if (!(await startGoogleSignIn())) {
+        showFailure("Couldn't start Google sign-in. Check your connection and try again.");
       }
-    }).finally(() => {
-      verifying = false;
     });
+  });
+
+  let title = 'Log in';
+  let intro = 'Use the Google account with the email address the family has for you.';
+  if (problem === 'not-on-list') {
+    title = "That Google account isn't on the list";
+    intro =
+      "The Google account you picked uses an email address that isn't on the family list. Try another " +
+      "Google account, or ask whoever runs the list to add the address you use with Google.";
+  } else if (problem === 'cancelled') {
+    showFailure('Google sign-in was cancelled. You can try again whenever you like.');
+  } else if (problem === 'failed') {
+    showFailure('Something went wrong signing in with Google. Please try again.');
   }
-
-  input.addEventListener('input', () => {
-    // People paste "123 456" or "123-456"; keep the digits.
-    const digits = input.value.replace(/\D/g, '').slice(0, 6);
-    if (digits !== input.value) input.value = digits;
-    if (digits.length === 6) void verify();
-  });
-
-  const form = h(
-    'form',
-    {
-      novalidate: true,
-      on: {
-        submit: (event) => {
-          event.preventDefault();
-          void verify();
-        },
-      },
-    },
-    code.el,
-    submit,
-  );
-
-  // Countdown on the resend button.
-  function tick(): void {
-    if (!resend.isConnected) {
-      clearInterval(timer);
-      return;
-    }
-    const left = Math.ceil((state.resendAt - Date.now()) / 1000);
-    if (left > 0) {
-      resend.disabled = true;
-      resend.textContent = `Send a new code (${left}s)`;
-    } else if (resend.getAttribute('aria-busy') !== 'true') {
-      resend.disabled = false;
-      resend.textContent = 'Send a new code';
-    }
-  }
-  const timer = setInterval(tick, 1000);
-
-  resend.addEventListener('click', () => {
-    void busy(resend, async () => {
-      const result = await sendCode(state.email);
-      const now = Date.now();
-      if (result.kind === 'sent') {
-        state = { email: state.email, sentAt: now, resendAt: now + RESEND_GAP_S * 1000 };
-        writePending(state);
-        code.setError(null);
-        status.replaceChildren(
-          'A new code is on its way to ',
-          h('strong', null, state.email),
-          '. Use the code from the newest email.',
-        );
-        input.value = '';
-        input.focus();
-      } else if (result.kind === 'wait') {
-        state = { ...state, resendAt: now + result.seconds * 1000 };
-        writePending(state);
-        code.setError(messageFor(result));
-      } else {
-        code.setError(messageFor(result));
-      }
-    }).finally(tick);
-  });
-
-  back.addEventListener('click', () => {
-    clearInterval(timer);
-    clearPendingLogin();
-    renderEmailStep(root, state.email);
-  });
 
   root.replaceChildren(
     h(
       'section',
       { class: 'card login', 'aria-labelledby': 'login-title' },
-      h('h2', { id: 'login-title' }, 'Check your email'),
-      status,
-      form,
-      h('div', { class: 'login-extra' }, resend, back),
+      h('h2', { id: 'login-title' }, title),
+      h('p', null, intro),
+      failure,
+      h('div', { class: 'login-actions' }, button),
+      h('p', { class: 'hint' }, 'Google only tells this site your name and email address.'),
     ),
   );
-  tick();
-  input.focus();
+  if (problem) button.focus();
+}
+
+/** Google's "G" mark, drawn inline (no image request; the CSP allows no third-party images). */
+function googleMark(): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const paths: [string, string][] = [
+    ['#EA4335', 'M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'],
+    ['#4285F4', 'M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'],
+    ['#FBBC05', 'M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'],
+    ['#34A853', 'M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'],
+  ];
+  for (const [fill, d] of paths) {
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('fill', fill);
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
 }

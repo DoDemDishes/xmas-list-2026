@@ -16,9 +16,12 @@ export const supabase = createClient<Database>(url, anonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    // We log in with a typed 6-digit code only. Never read tokens from the URL,
-    // so a crafted link can't log anyone in or out.
-    detectSessionInUrl: false,
+    // Sign-in is "Sign in with Google" using PKCE: Google sends the browser back with a one-time ?code=,
+    // which only works together with the secret this browser stored when it started the sign-in. So a
+    // crafted link can't log anyone in, and tokens never appear in the URL (implicit-flow links with
+    // #access_token=... are rejected because the flow type is pkce).
+    flowType: 'pkce',
+    detectSessionInUrl: true,
   },
 });
 

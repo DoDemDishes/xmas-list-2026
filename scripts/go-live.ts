@@ -9,7 +9,7 @@
 //   3. checks the project's database is empty (or already ours), so nothing of yours is overwritten
 //   4. writes the project ref into supabase/config.jsonc (the ref is public: it's in the site's URL)
 //   5. links the project, then `supabase db push` and `supabase config push` (both show you what they'll
-//      change and ask first)
+//      change and ask first), then checks the live auth settings: Google on, email and sign-ups off
 //   6. sets the two GitHub secrets, makes sure Pages is on, and starts the deploy workflow
 //
 // Flags: --allow-non-eu (skip the region stop), --force (skip the empty-database stop).
@@ -23,6 +23,9 @@ const SITE = 'https://dodemdishes.github.io/xmas-list-2026/';
 const CONFIG = 'supabase/config.jsonc';
 const PLACEHOLDER_REF = 'yourprojectrefgoeshe';
 const OUR_TABLES = new Set(['profiles', 'items', 'claims']);
+// Made by Supabase itself when "automatically enable RLS" is ticked for a new project: an event trigger
+// that switches on row-level security for every new table in public. Harmless, and on our side.
+const SUPABASE_DEFAULTS = new Set(['rls_auto_enable']);
 
 function step(title: string): void {
   console.log(`\n== ${title}`);
@@ -69,10 +72,14 @@ if (publicKey.startsWith('sb_secret_') || (publicKey.startsWith('eyJ') && jwtRol
 }
 if (publicKey === serviceKey) fail('VITE_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are the same key.');
 env('SUPABASE_DB_PASSWORD');
-env('SMTP_USER');
-env('SMTP_PASS');
-env('SMTP_ADMIN_EMAIL');
+const googleClientId = env('GOOGLE_CLIENT_ID');
+if (!googleClientId.endsWith('.apps.googleusercontent.com')) {
+  fail('GOOGLE_CLIENT_ID should end in .apps.googleusercontent.com (Google Cloud -> Google Auth Platform -> Clients).');
+}
+const googleSecret = env('GOOGLE_CLIENT_SECRET');
+if (googleSecret === googleClientId) fail('GOOGLE_CLIENT_SECRET is the client ID again; it should be the client secret.');
 console.log('   ok');
+console.log(`   Google client check: its "Authorized redirect URIs" must include ${url}/auth/v1/callback`);
 
 // ---- 2. The project and its region ------------------------------------------------------------------------
 step('Finding the project in your Supabase account');
@@ -108,14 +115,15 @@ const spec = (res.ok ? await res.json() : {}) as { paths?: Record<string, unknow
 const exposed = Object.keys(spec.paths ?? {})
   .filter((p) => p !== '/')
   .map((p) => p.replace(/^\/(rpc\/)?/, ''));
-const foreign = exposed.filter((name) => !OUR_TABLES.has(name));
+const foreign = exposed.filter((name) => !OUR_TABLES.has(name) && !SUPABASE_DEFAULTS.has(name));
 if (foreign.length && !flag('force')) {
   fail(
     `The project already has things in its public schema: ${foreign.join(', ')}.\n` +
       'Use a fresh project for the wishlist, or rerun with --force if you are sure the migration should go on top.',
   );
 }
-console.log(exposed.length ? `   already has the wishlist tables (${exposed.join(', ')}); db push will only add what's missing` : '   empty');
+const ours = exposed.filter((name) => OUR_TABLES.has(name));
+console.log(ours.length ? `   already has our tables (${ours.join(', ')}); db push will only add what's missing` : '   empty');
 
 // ---- 4. The ref in config.jsonc ---------------------------------------------------------------------------
 step(`Pointing ${CONFIG} at the project`);
@@ -137,8 +145,27 @@ interactive('npx', ['supabase', 'link', '--project-ref', ref]);
 step('Applying the database migrations (review and confirm)');
 interactive('npx', ['supabase', 'db', 'push', '--linked']);
 
-step('Pushing the auth settings: no sign-ups, 6-digit codes, the email template, Gmail SMTP (review and confirm)');
+step('Pushing the auth settings: Google sign-in only, no sign-ups (review and confirm)');
 interactive('npx', ['supabase', 'config', 'push']);
+
+step('Checking the live auth settings');
+type AuthSettings = { disable_signup?: boolean; external?: Record<string, boolean> };
+const settingsRes = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publicKey } });
+if (!settingsRes.ok) fail(`Couldn't read ${url}/auth/v1/settings (HTTP ${settingsRes.status}). Is VITE_SUPABASE_ANON_KEY right?`);
+const settings = (await settingsRes.json()) as AuthSettings;
+const wrong = [
+  settings.external?.google !== true && 'Google sign-in is off',
+  settings.external?.email !== false && 'email sign-in is on',
+  settings.disable_signup !== true && 'sign-ups are allowed',
+].filter(Boolean);
+if (wrong.length) {
+  fail(
+    `The hosted project's auth settings aren't right yet: ${wrong.join(', ')}.\n` +
+      'Run npm run go-live again and accept the config push, or fix it in the dashboard: Authentication -> ' +
+      'Sign In / Providers (Google on, Email off, "Allow new users to sign up" off).',
+  );
+}
+console.log('   Google on, email off, sign-ups off');
 
 // ---- 6. GitHub ---------------------------------------------------------------------------------------------
 step('Setting the GitHub secrets for the build');
@@ -168,9 +195,8 @@ console.log(`
 Done. The site will be at ${SITE} in a minute or two (watch it: gh run watch -R ${REPO}).
 
 Still to do, in this order:
-  1. In the Supabase dashboard -> Authentication -> Emails, check the "Magic link" template shows the
-     6-digit code (supabase/templates/magic_link.html). If it doesn't, paste that file in by hand.
-  2. Commit the project ref the script wrote into ${CONFIG}.
-  3. Add the family:      npm run members:add:hosted
-  4. Make yourself admin: npm run members:admin:hosted -- you@example.com
-  5. Open the site on your phone and log in.`);
+  1. Commit the project ref the script wrote into ${CONFIG}.
+  2. Add the family:      npm run members:add:hosted
+     (use the exact address each person signs in to Google with)
+  3. Make yourself admin: npm run members:admin:hosted -- you@example.com
+  4. Open the site on your phone and log in with Google.`);

@@ -4,7 +4,8 @@
 //   npm run members:add:hosted                # reads family.json, against the hosted project (.env.hosted)
 //   npm run members:add -- other-file.json    # a different file
 //
-// Members are created silently: no email is sent. They log in later with a 6-digit code.
+// Members are created silently: no email is sent. They log in later with "Continue with Google", using the
+// Google account with this exact email address.
 // Running it again is safe: anyone already on the list is skipped (and their profile restored if missing).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -100,5 +101,8 @@ for (const person of family) {
 }
 
 console.log(`\nAdded ${created}, already there ${skipped}${restored ? `, restored ${restored}` : ''}${failed ? `, FAILED ${failed}` : ''}.`);
-if (created) console.log('Nobody was emailed. Tell them to open the site and log in with their email address.');
+if (created) {
+  console.log('Nobody was emailed. Send them the link; they tap "Continue with Google" and pick the Google account');
+  console.log('with exactly the address in the file.');
+}
 process.exit(failed ? 1 : 0);

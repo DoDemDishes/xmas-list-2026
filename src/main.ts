@@ -1,7 +1,7 @@
 import './styles.css';
 import { supabase, type Me } from './supabase';
 import { h, loading } from './dom';
-import { clearPendingLogin, renderLogin } from './views/login';
+import { renderLogin, takeLoginProblem } from './views/login';
 import { renderMyList } from './views/my-list';
 import { renderFamily } from './views/family';
 
@@ -11,6 +11,10 @@ const root: HTMLElement = app;
 
 type Route = 'mine' | 'family';
 const ROUTES: Record<string, Route> = { '#/mine': 'mine', '#/family': 'family' };
+const SITE_NAME = 'Not So Secret Santa';
+
+// A failed Google sign-in comes back with ?error=... in the URL. Read it before anything else looks at the URL.
+let loginProblem = takeLoginProblem();
 
 // undefined until Supabase tells us whether there's a session.
 let currentUserId: string | null | undefined;
@@ -28,11 +32,11 @@ supabase.auth.onAuthStateChange((_event, session) => {
 async function onUserChanged(userId: string | null): Promise<void> {
   me = null;
   if (!userId) {
-    document.title = 'Family Wishlist';
-    renderLogin(root);
+    document.title = SITE_NAME;
+    renderLogin(root, loginProblem);
+    loginProblem = null;
     return;
   }
-  clearPendingLogin();
   root.replaceChildren(loading());
 
   const { data, error } = await supabase
@@ -62,7 +66,7 @@ async function onUserChanged(userId: string | null): Promise<void> {
         'section',
         { class: 'card' },
         h('h2', null, "You're not on the family list"),
-        h('p', null, 'Ask whoever runs the wishlist to add you.'),
+        h('p', null, 'Ask whoever runs the list to add you.'),
         h('button', { type: 'button', class: 'btn secondary', on: { click: () => void logOut() } }, 'Log out'),
       ),
     );
@@ -119,7 +123,7 @@ function showRoute(): void {
   } else {
     renderFamily(view, { me });
   }
-  document.title = route === 'mine' ? 'My list · Family Wishlist' : 'Family · Family Wishlist';
+  document.title = `${route === 'mine' ? 'My list' : 'Family'} · ${SITE_NAME}`;
 }
 
 async function logOut(): Promise<void> {

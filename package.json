@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Invite-only family Christmas wishlist",
+  "description": "Not So Secret Santa: an invite-only family Christmas wishlist",
   "engines": {
     "node": ">=22.18"
   },

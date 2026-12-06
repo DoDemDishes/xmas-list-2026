@@ -433,13 +433,6 @@ textarea[aria-invalid='true'] {
   border-color: var(--red);
 }
 
-.code-input {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 1.6rem;
-  letter-spacing: 0.35em;
-  text-align: center;
-}
-
 .hint {
   color: var(--ink-soft);
   font-size: 0.9rem;
@@ -538,23 +531,31 @@ textarea[aria-invalid='true'] {
   margin-top: 8px;
 }
 
-.login form {
-  margin-top: 12px;
+.login-actions {
+  margin: 18px 0 12px;
 }
 
-.login .status {
-  overflow-wrap: anywhere;
+/* Google's own button style for "Sign in with Google": white, grey outline, the four-colour G. */
+.btn.google {
+  gap: 12px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  font-weight: 600;
 }
 
-.login-extra {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  justify-items: center;
+.btn.google:hover {
+  background: #f7f8f8;
 }
 
-.login-extra .btn.link {
-  color: var(--ink-soft);
+.btn.google svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.login .error {
+  margin: 12px 0 0;
 }
 
 /* ---- Toast ------------------------------------------------------------- */
