@@ -9,7 +9,7 @@
 //   3. checks the project's database is empty (or already ours), so nothing of yours is overwritten
 //   4. writes the project ref into supabase/config.jsonc (the ref is public: it's in the site's URL)
 //   5. links the project, then `supabase db push` and `supabase config push` (both show you what they'll
-//      change and ask first), then checks the live auth settings: Google on, email and sign-ups off
+//      change and ask first), then checks the live auth settings: email + password on, sign-ups off
 //   6. sets the two GitHub secrets, makes sure Pages is on, and starts the deploy workflow
 //
 // Flags: --allow-non-eu (skip the region stop), --force (skip the empty-database stop).
@@ -72,14 +72,8 @@ if (publicKey.startsWith('sb_secret_') || (publicKey.startsWith('eyJ') && jwtRol
 }
 if (publicKey === serviceKey) fail('VITE_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are the same key.');
 env('SUPABASE_DB_PASSWORD');
-const googleClientId = env('GOOGLE_CLIENT_ID');
-if (!googleClientId.endsWith('.apps.googleusercontent.com')) {
-  fail('GOOGLE_CLIENT_ID should end in .apps.googleusercontent.com (Google Cloud -> Google Auth Platform -> Clients).');
-}
-const googleSecret = env('GOOGLE_CLIENT_SECRET');
-if (googleSecret === googleClientId) fail('GOOGLE_CLIENT_SECRET is the client ID again; it should be the client secret.');
+if (!process.env.FAMILY_PASSWORD?.trim()) fail('There is no family password yet. Make one with:  npm run password -- --new');
 console.log('   ok');
-console.log(`   Google client check: its "Authorized redirect URIs" must include ${url}/auth/v1/callback`);
 
 // ---- 2. The project and its region ------------------------------------------------------------------------
 step('Finding the project in your Supabase account');
@@ -145,7 +139,7 @@ interactive('npx', ['supabase', 'link', '--project-ref', ref]);
 step('Applying the database migrations (review and confirm)');
 interactive('npx', ['supabase', 'db', 'push', '--linked']);
 
-step('Pushing the auth settings: Google sign-in only, no sign-ups (review and confirm)');
+step('Pushing the auth settings: email + password sign-in, no sign-ups (review and confirm)');
 interactive('npx', ['supabase', 'config', 'push']);
 
 step('Checking the live auth settings');
@@ -154,18 +148,17 @@ const settingsRes = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: 
 if (!settingsRes.ok) fail(`Couldn't read ${url}/auth/v1/settings (HTTP ${settingsRes.status}). Is VITE_SUPABASE_ANON_KEY right?`);
 const settings = (await settingsRes.json()) as AuthSettings;
 const wrong = [
-  settings.external?.google !== true && 'Google sign-in is off',
-  settings.external?.email !== false && 'email sign-in is on',
+  settings.external?.email !== true && 'email sign-in is off',
   settings.disable_signup !== true && 'sign-ups are allowed',
 ].filter(Boolean);
 if (wrong.length) {
   fail(
     `The hosted project's auth settings aren't right yet: ${wrong.join(', ')}.\n` +
       'Run npm run go-live again and accept the config push, or fix it in the dashboard: Authentication -> ' +
-      'Sign In / Providers (Google on, Email off, "Allow new users to sign up" off).',
+      'Sign In / Providers (Email on, "Allow new users to sign up" off).',
   );
 }
-console.log('   Google on, email off, sign-ups off');
+console.log('   email + password on, sign-ups off');
 
 // ---- 6. GitHub ---------------------------------------------------------------------------------------------
 step('Setting the GitHub secrets for the build');
@@ -196,7 +189,8 @@ Done. The site will be at ${SITE} in a minute or two (watch it: gh run watch -R 
 
 Still to do, in this order:
   1. Commit the project ref the script wrote into ${CONFIG}.
-  2. Add the family:      npm run members:add:hosted
-     (use the exact address each person signs in to Google with)
-  3. Make yourself admin: npm run members:admin:hosted -- you@example.com
-  4. Open the site on your phone and log in with Google.`);
+  2. Put everyone's email address and name in family.json (copy family.example.json).
+  3. Add the family:      npm run members:add:hosted
+  4. Make yourself admin: npm run members:admin:hosted -- you@example.com
+  5. See the password:    npm run password
+     Send everyone the link and the password; they log in with their own email address.`);

@@ -1,7 +1,7 @@
 import './styles.css';
 import { supabase, type Me } from './supabase';
 import { h, loading } from './dom';
-import { renderLogin, takeLoginProblem } from './views/login';
+import { renderLogin } from './views/login';
 import { renderMyList } from './views/my-list';
 import { renderFamily } from './views/family';
 
@@ -12,9 +12,6 @@ const root: HTMLElement = app;
 type Route = 'mine' | 'family';
 const ROUTES: Record<string, Route> = { '#/mine': 'mine', '#/family': 'family' };
 const SITE_NAME = 'Not So Secret Santa';
-
-// A failed Google sign-in comes back with ?error=... in the URL. Read it before anything else looks at the URL.
-let loginProblem = takeLoginProblem();
 
 // undefined until Supabase tells us whether there's a session.
 let currentUserId: string | null | undefined;
@@ -33,8 +30,7 @@ async function onUserChanged(userId: string | null): Promise<void> {
   me = null;
   if (!userId) {
     document.title = SITE_NAME;
-    renderLogin(root, loginProblem);
-    loginProblem = null;
+    renderLogin(root);
     return;
   }
   root.replaceChildren(loading());

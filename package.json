@@ -24,6 +24,7 @@
     "members:add:hosted": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/add-members.ts",
     "members:remove:hosted": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/remove-member.ts",
     "members:admin:hosted": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/make-admin.ts",
+    "password": "node --disable-warning=ExperimentalWarning scripts/password.ts",
     "go-live": "node --disable-warning=ExperimentalWarning --env-file=.env.hosted scripts/go-live.ts"
   },
   "dependencies": {

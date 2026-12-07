@@ -1,6 +1,6 @@
 -- Local development seed: SYNTHETIC people only (never real family data).
--- Applied by `npm run db:reset`. Sign-in is Google only, so logging in as them locally needs the
--- local Google setup described in the README.
+-- Applied by `npm run db:reset`. They all have the LOCAL family password "local test password"
+-- (the same as FAMILY_PASSWORD in .env.example), so you can log in as any of them at localhost.
 --
 --   alice@example.com  "Alice"
 --   bob@example.com    "Bob"
@@ -13,13 +13,13 @@ insert into auth.users (
 )
 values
   ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-000000000001', 'authenticated', 'authenticated',
-   'alice@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Alice"}',
+   'alice@example.com', extensions.crypt('local test password', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Alice"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'bbbbbbbb-0000-4000-8000-000000000002', 'authenticated', 'authenticated',
-   'bob@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Bob"}',
+   'bob@example.com', extensions.crypt('local test password', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Bob"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'cccccccc-0000-4000-8000-000000000003', 'authenticated', 'authenticated',
-   'carol@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Carol"}',
+   'carol@example.com', extensions.crypt('local test password', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Carol"}',
    now(), now(), '', '', '', '');
 
 insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)

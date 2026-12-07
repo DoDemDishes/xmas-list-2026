@@ -4,11 +4,13 @@
 //   npm run members:add:hosted                # reads family.json, against the hosted project (.env.hosted)
 //   npm run members:add -- other-file.json    # a different file
 //
-// Members are created silently: no email is sent. They log in later with "Continue with Google", using the
-// Google account with this exact email address.
-// Running it again is safe: anyone already on the list is skipped (and their profile restored if missing).
+// Everyone gets the family password (FAMILY_PASSWORD, made by `npm run password -- --new`) and logs in with
+// their email address and that password. No email is sent to anyone.
+// Running it again is safe, and it is also how the password changes: people already on the list are given
+// the current FAMILY_PASSWORD (and their profile restored if it went missing); nobody is added twice.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { normalisePassword } from '../src/password.ts';
 import { adminClient, allUsers, fail, isEmail, normaliseEmail, positional } from './lib/admin.ts';
 
 type Entry = { email: string; name: string };
@@ -48,8 +50,16 @@ function readFamily(path: string): Entry[] {
   return entries;
 }
 
+function familyPassword(): string {
+  const password = normalisePassword(process.env.FAMILY_PASSWORD ?? '');
+  if (!password) fail('FAMILY_PASSWORD is not set. Make one with:  npm run password -- --new');
+  if (password.length < 12) fail('FAMILY_PASSWORD must be at least 12 characters (npm run password -- --new makes a good one).');
+  return password;
+}
+
 const file = resolve(positional()[0] ?? 'family.json');
 const family = readFamily(file);
+const password = familyPassword();
 const { db, target } = adminClient();
 console.log(`Adding ${family.length} ${family.length === 1 ? 'person' : 'people'} to ${target}\n`);
 
@@ -62,7 +72,14 @@ let failed = 0;
 for (const person of family) {
   const user = existing.get(person.email);
   if (user) {
-    // Already an auth user. Make sure they still have a profile (that's what membership means).
+    // Already an auth user: give them the current family password, and make sure they still have a profile
+    // (that's what membership means).
+    const { error: passwordError } = await db.auth.admin.updateUserById(user.id, { password });
+    if (passwordError) {
+      console.log(`  ! ${person.name}: couldn't set the family password (${passwordError.message})`);
+      failed++;
+      continue;
+    }
     const { data: profile, error } = await db.from('profiles').select('id').eq('id', user.id).maybeSingle();
     if (error) {
       console.log(`  ! ${person.name}: couldn't check their profile (${error.message})`);
@@ -85,15 +102,13 @@ for (const person of family) {
 
   const { error } = await db.auth.admin.createUser({
     email: person.email,
+    password,
     email_confirm: true,
     user_metadata: { display_name: person.name },
   });
   if (!error) {
     console.log(`  + ${person.name}`);
     created++;
-  } else if (error.code === 'email_exists' || /already been registered/i.test(error.message)) {
-    console.log(`  = ${person.name} is already on the list`);
-    skipped++;
   } else {
     console.log(`  ! ${person.name}: ${error.message}`);
     failed++;
@@ -101,8 +116,6 @@ for (const person of family) {
 }
 
 console.log(`\nAdded ${created}, already there ${skipped}${restored ? `, restored ${restored}` : ''}${failed ? `, FAILED ${failed}` : ''}.`);
-if (created) {
-  console.log('Nobody was emailed. Send them the link; they tap "Continue with Google" and pick the Google account');
-  console.log('with exactly the address in the file.');
-}
+console.log('Everyone listed now has the current family password (see it with: npm run password).');
+console.log('Nobody was emailed. Send them the link, the password, and the email address they should use.');
 process.exit(failed ? 1 : 0);

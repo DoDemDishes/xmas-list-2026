@@ -535,23 +535,14 @@ textarea[aria-invalid='true'] {
   margin: 18px 0 12px;
 }
 
-/* Google's own button style for "Sign in with Google": white, grey outline, the four-colour G. */
-.btn.google {
-  gap: 12px;
-  background: #fff;
-  color: #1f1f1f;
-  border: 1px solid #747775;
-  font-weight: 600;
+.login form {
+  margin-top: 14px;
 }
 
-.btn.google:hover {
-  background: #f7f8f8;
-}
-
-.btn.google svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
+.show-password {
+  min-height: 36px;
+  margin: -6px 0 4px;
+  font-size: 0.95rem;
 }
 
 .login .error {
