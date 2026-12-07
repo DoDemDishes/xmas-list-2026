@@ -161,13 +161,19 @@ if (wrong.length) {
 console.log('   email + password on, sign-ups off');
 
 // ---- 6. GitHub ---------------------------------------------------------------------------------------------
+// The repo belongs to DoDemDishes. Use that gh login even when another account (e.g. a work one) is the
+// active one, without switching it: GH_TOKEN applies to the gh commands below only.
+const token = run('gh', ['auth', 'token', '--user', 'DoDemDishes']);
+if (!token.ok || !token.out.trim()) fail('gh isn\'t logged in to the DoDemDishes account. Run: gh auth login (and pick DoDemDishes).');
+process.env.GH_TOKEN = token.out.trim();
+
 step('Setting the GitHub secrets for the build');
 for (const [name, value] of [
   ['VITE_SUPABASE_URL', url],
   ['VITE_SUPABASE_ANON_KEY', publicKey],
 ] as const) {
   const set = run('gh', ['secret', 'set', name, '-R', REPO], { input: value });
-  if (!set.ok) fail(`Couldn't set ${name}. Is \`gh\` logged in as DoDemDishes? (gh auth status)`);
+  if (!set.ok) fail(`Couldn't set ${name} on ${REPO}. Check gh auth status shows the DoDemDishes account.`);
   console.log(`   ${name} set`);
 }
 
