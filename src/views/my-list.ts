@@ -1,6 +1,7 @@
 import { supabase, type Item, type Me } from '../supabase';
 import { busy, extLink, field, h, hostOf, loading, notify } from '../dom';
 import { itemForm, type ItemValues } from './item-form';
+import { t } from '../i18n';
 
 export type MyListContext = {
   me: Me;
@@ -21,12 +22,8 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
     h(
       'section',
       { class: 'card intro' },
-      h('h2', null, 'My wishlist'),
-      h(
-        'p',
-        null,
-        "Add things you'd love, with a link if you have one. You'll never see what's been claimed, so the surprise stays a surprise.",
-      ),
+      h('h2', null, t.myListTitle),
+      h('p', null, t.myListIntro),
       nameRow(ctx),
     ),
     addSlot,
@@ -45,8 +42,8 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
         h(
           'div',
           { class: 'card' },
-          h('p', null, "Couldn't load your list."),
-          h('button', { type: 'button', class: 'btn secondary', on: { click: () => void load() } }, 'Try again'),
+          h('p', null, t.myListLoadFailed),
+          h('button', { type: 'button', class: 'btn secondary', on: { click: () => void load() } }, t.tryAgain),
         ),
       );
       return;
@@ -58,11 +55,11 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
   function draw(): void {
     renderAdd(items.length === 0);
     if (items.length === 0) {
-      listEl.replaceChildren(h('p', { class: 'empty' }, 'Your list is empty. Add your first idea above.'));
+      listEl.replaceChildren(h('p', { class: 'empty' }, t.myListEmpty));
       return;
     }
     listEl.replaceChildren(
-      h('h3', { class: 'list-heading' }, `${items.length} ${items.length === 1 ? 'idea' : 'ideas'}`),
+      h('h3', { class: 'list-heading' }, t.ideas(items.length)),
       ...items.map((item) => (item.id === editingId ? editCard(item) : itemCard(item))),
     );
   }
@@ -81,24 +78,24 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
             },
           },
         },
-        '+ Add an idea',
+        t.addIdeaButton,
       );
       addSlot.replaceChildren(openButton);
       return;
     }
     const form = itemForm({
-      submitLabel: 'Add to my list',
+      submitLabel: t.addToList,
       onSave: async (values) => {
         const { error } = await supabase.from('items').insert(values);
         if (error) return saveError(error);
-        notify('Added to your list.');
+        notify(t.added);
         await load();
         addSlot.querySelector('input')?.focus();
         return null;
       },
       onCancel: items.length > 0 ? () => renderAdd(false) : undefined,
     });
-    addSlot.replaceChildren(h('section', { class: 'card' }, h('h3', null, 'Add an idea'), form));
+    addSlot.replaceChildren(h('section', { class: 'card' }, h('h3', null, t.addIdeaTitle), form));
   }
 
   function itemCard(item: Item): HTMLElement {
@@ -119,24 +116,24 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
               },
             },
           },
-          'Edit',
+          t.edit,
         ),
-        h('button', { type: 'button', class: 'btn quiet small', on: { click: showConfirm } }, 'Delete'),
+        h('button', { type: 'button', class: 'btn quiet small', on: { click: showConfirm } }, t.delete),
       );
     }
 
     function showConfirm(): void {
-      const yes = h('button', { type: 'button', class: 'btn danger small' }, 'Yes, delete');
-      const no = h('button', { type: 'button', class: 'btn secondary small' }, 'Keep it');
+      const yes = h('button', { type: 'button', class: 'btn danger small' }, t.yesDelete);
+      const no = h('button', { type: 'button', class: 'btn secondary small' }, t.keepIt);
       yes.addEventListener('click', () => {
         void busy(yes, async () => {
           const { error } = await supabase.from('items').delete().eq('id', item.id);
           if (error) {
             console.error(error);
-            notify("Couldn't delete that. Please try again.", 'error');
+            notify(t.deleteFailed, 'error');
             return;
           }
-          notify('Deleted.');
+          notify(t.deleted);
           await load();
         });
       });
@@ -144,7 +141,7 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
         showDefaultActions();
         actions.querySelector('button')?.focus();
       });
-      actions.replaceChildren(h('span', { class: 'confirm-text' }, 'Delete this idea?'), yes, no);
+      actions.replaceChildren(h('span', { class: 'confirm-text' }, t.deleteIdeaQuestion), yes, no);
       no.focus();
     }
 
@@ -155,12 +152,12 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
   function editCard(item: Item): HTMLElement {
     const form = itemForm({
       initial: item,
-      submitLabel: 'Save',
+      submitLabel: t.save,
       onSave: async (values: ItemValues) => {
         const { error } = await supabase.from('items').update(values).eq('id', item.id);
         if (error) return saveError(error);
         editingId = null;
-        notify('Saved.');
+        notify(t.saved);
         await load();
         return null;
       },
@@ -169,7 +166,7 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
         draw();
       },
     });
-    return h('article', { class: 'card item editing', 'data-item': item.id }, h('h3', null, 'Edit idea'), form);
+    return h('article', { class: 'card item editing', 'data-item': item.id }, h('h3', null, t.editIdeaTitle), form);
   }
 
   void load();
@@ -179,7 +176,7 @@ export function renderMyList(root: HTMLElement, ctx: MyListContext): void {
 export function itemBody(item: Pick<Item, 'title' | 'url' | 'price' | 'notes'>): HTMLElement[] {
   const parts: HTMLElement[] = [h('h3', { class: 'item-title' }, item.title)];
   const price = item.price ? h('span', { class: 'price' }, item.price) : null;
-  const link = extLink(item.url, `${hostOf(item.url ?? '') || 'Open link'} ↗`, { class: 'item-link' });
+  const link = extLink(item.url, `${hostOf(item.url ?? '') || t.openLink} ↗`, { class: 'item-link' });
   if (price || link) parts.push(h('p', { class: 'item-meta' }, price, link));
   if (item.notes) parts.push(h('p', { class: 'item-notes' }, item.notes));
   return parts;
@@ -187,8 +184,8 @@ export function itemBody(item: Pick<Item, 'title' | 'url' | 'price' | 'notes'>):
 
 function saveError(error: { code?: string; message: string }): string {
   console.error(error);
-  if (error.code === '23514') return 'Something in the form is too long or not allowed. Please check it.';
-  return "Couldn't save. Please try again.";
+  if (error.code === '23514') return t.saveInvalid;
+  return t.saveFailed;
 }
 
 function nameRow(ctx: MyListContext): HTMLElement {
@@ -196,8 +193,8 @@ function nameRow(ctx: MyListContext): HTMLElement {
 
   function show(): void {
     row.replaceChildren(
-      h('span', null, 'The family sees you as ', h('strong', null, ctx.me.display_name), '.'),
-      h('button', { type: 'button', class: 'btn link', on: { click: edit } }, 'Change'),
+      h('span', null, t.seenAsBefore, h('strong', null, ctx.me.display_name), t.seenAsAfter),
+      h('button', { type: 'button', class: 'btn link', on: { click: edit } }, t.change),
     );
   }
 
@@ -210,15 +207,15 @@ function nameRow(ctx: MyListContext): HTMLElement {
       required: true,
       value: ctx.me.display_name,
     });
-    const name = field('Your name', input);
-    const save = h('button', { type: 'submit', class: 'btn primary small' }, 'Save');
-    const cancel = h('button', { type: 'button', class: 'btn secondary small', on: { click: show } }, 'Cancel');
+    const name = field(t.yourName, input);
+    const save = h('button', { type: 'submit', class: 'btn primary small' }, t.save);
+    const cancel = h('button', { type: 'button', class: 'btn secondary small', on: { click: show } }, t.cancel);
     const form = h('form', { class: 'name-form', novalidate: true }, name.el, h('div', { class: 'actions' }, save, cancel));
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const value = input.value.trim();
       if (!value) {
-        name.setError('Please enter a name.');
+        name.setError(t.enterName);
         input.focus();
         return;
       }
@@ -226,11 +223,11 @@ function nameRow(ctx: MyListContext): HTMLElement {
         const { error } = await supabase.from('profiles').update({ display_name: value }).eq('id', ctx.me.id);
         if (error) {
           console.error(error);
-          name.setError("Couldn't save your name. Please try again.");
+          name.setError(t.nameSaveFailed);
           return;
         }
         ctx.onNameChange(value);
-        notify('Name updated.');
+        notify(t.nameUpdated);
         show();
         row.querySelector('button')?.focus();
       });

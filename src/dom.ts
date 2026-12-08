@@ -1,5 +1,6 @@
 // Small DOM helpers. Every piece of user text goes in through text nodes
 // (append / textContent). Nothing in this app sets innerHTML.
+import { t } from './i18n';
 
 type Child = Node | string | number | null | undefined | false;
 type AttrValue = string | number | boolean | null | undefined;
@@ -153,6 +154,6 @@ export function notify(message: string, kind: 'info' | 'error' = 'info'): void {
   }, 4500);
 }
 
-export function loading(text = 'Loading…'): HTMLElement {
+export function loading(text = t.loading): HTMLElement {
   return h('p', { class: 'loading', role: 'status' }, text);
 }

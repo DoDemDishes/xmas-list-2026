@@ -1,5 +1,6 @@
 import type { Item } from '../supabase';
 import { field, h, safeHttpUrl } from '../dom';
+import { t } from '../i18n';
 
 export type ItemValues = Pick<Item, 'title' | 'url' | 'notes' | 'price'>;
 
@@ -40,24 +41,24 @@ export function itemForm(opts: {
     name: 'price',
     maxlength: LIMITS.price,
     autocomplete: 'off',
-    placeholder: 'e.g. about €25',
+    placeholder: t.pricePlaceholder,
     value: init?.price ?? '',
   });
   const notesInput = h(
     'textarea',
-    { name: 'notes', rows: 3, maxlength: LIMITS.notes, placeholder: 'Size, colour, anything that helps' },
+    { name: 'notes', rows: 3, maxlength: LIMITS.notes, placeholder: t.notesPlaceholder },
     init?.notes ?? '',
   );
 
-  const title = field('What would you like?', titleInput);
-  const url = field('Link (optional)', urlInput);
-  const price = field('Price (optional)', priceInput);
-  const notes = field('Notes (optional)', notesInput);
+  const title = field(t.titleLabel, titleInput);
+  const url = field(t.linkLabel, urlInput);
+  const price = field(t.priceLabel, priceInput);
+  const notes = field(t.notesLabel, notesInput);
   const formError = h('p', { class: 'error', role: 'alert', hidden: true });
 
   const submit = h('button', { type: 'submit', class: 'btn primary' }, opts.submitLabel);
   const cancel = opts.onCancel
-    ? h('button', { type: 'button', class: 'btn secondary', on: { click: () => opts.onCancel?.() } }, 'Cancel')
+    ? h('button', { type: 'button', class: 'btn secondary', on: { click: () => opts.onCancel?.() } }, t.cancel)
     : null;
 
   const form = h(
@@ -81,10 +82,8 @@ export function itemForm(opts: {
     const priceValue = priceInput.value.trim();
     const notesValue = notesInput.value.trim();
 
-    title.setError(titleValue ? null : 'Give it a short name.');
-    url.setError(
-      urlRaw && !normalisedUrl ? "That doesn't look like a web link. Paste the full address, starting with https://" : null,
-    );
+    title.setError(titleValue ? null : t.titleMissing);
+    url.setError(urlRaw && !normalisedUrl ? t.badLink : null);
     const firstInvalid = !titleValue ? titleInput : urlRaw && !normalisedUrl ? urlInput : null;
     if (firstInvalid) {
       firstInvalid.focus();

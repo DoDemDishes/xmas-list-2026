@@ -1,6 +1,7 @@
 import { supabase, type Claim, type Item, type Me, type Profile } from '../supabase';
 import { busy, h, loading, notify } from '../dom';
 import { itemBody } from './my-list';
+import { lang, t } from '../i18n';
 
 export type FamilyContext = { me: Me };
 
@@ -23,12 +24,8 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
     h(
       'section',
       { class: 'card intro' },
-      h('h2', null, "Everyone's lists"),
-      h(
-        'p',
-        null,
-        "Tap Claim when you're getting something, so nobody buys it twice. The person whose list it is can never see claims.",
-      ),
+      h('h2', null, t.familyTitle),
+      h('p', null, t.familyIntro),
     ),
     body,
   );
@@ -52,13 +49,13 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
         h(
           'div',
           { class: 'card' },
-          h('p', null, "Couldn't load the family lists."),
-          h('button', { type: 'button', class: 'btn secondary', on: { click: () => void load() } }, 'Try again'),
+          h('p', null, t.familyLoadFailed),
+          h('button', { type: 'button', class: 'btn secondary', on: { click: () => void load() } }, t.tryAgain),
         ),
       );
       return;
     }
-    const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+    const collator = new Intl.Collator(lang, { sensitivity: 'base' });
     names = new Map((profilesRes.data ?? []).map((p) => [p.id, p.display_name]));
     people = (profilesRes.data ?? [])
       .filter((p) => p.id !== me.id)
@@ -75,7 +72,7 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
 
   function draw(): void {
     if (people.length === 0) {
-      body.replaceChildren(h('p', { class: 'empty' }, "Nobody else is on the family list yet."));
+      body.replaceChildren(h('p', { class: 'empty' }, t.nobodyElse));
       return;
     }
     const mine = items.filter((item) => claims.get(item.id) === me.id);
@@ -89,12 +86,12 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
     return h(
       'section',
       { class: 'card shopping' },
-      h('h3', null, "You're getting"),
+      h('h3', null, t.yourClaimsTitle),
       h(
         'ul',
         null,
         ...mine.map((item) =>
-          h('li', null, h('strong', null, item.title), ` for ${names.get(item.owner_id) ?? 'someone'}`),
+          h('li', null, h('strong', null, item.title), t.forWhom(names.get(item.owner_id) ?? t.someone)),
         ),
       ),
     );
@@ -103,10 +100,7 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
   function personSection(person: Person): HTMLElement {
     const theirs = items.filter((item) => item.owner_id === person.id);
     const free = theirs.filter((item) => !claims.has(item.id)).length;
-    const summaryText =
-      theirs.length === 0
-        ? 'nothing yet'
-        : `${theirs.length} ${theirs.length === 1 ? 'idea' : 'ideas'} · ${free} still free`;
+    const summaryText = theirs.length === 0 ? t.nothingYet : t.personSummary(theirs.length, free);
 
     const details = h(
       'details',
@@ -119,7 +113,7 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
       ),
       theirs.length
         ? h('div', { class: 'items' }, ...theirs.map((item) => familyItemCard(item, person)))
-        : h('p', { class: 'empty' }, `${person.display_name} hasn't added anything yet.`),
+        : h('p', { class: 'empty' }, t.personEmpty(person.display_name)),
     );
     details.addEventListener('toggle', () => {
       if (details.open) openPeople.add(person.id);
@@ -133,26 +127,26 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
     const claimRow = h('div', { class: 'claim-row' });
 
     if (!claimedBy) {
-      const claim = h('button', { type: 'button', class: 'btn primary small' }, 'Claim');
+      const claim = h('button', { type: 'button', class: 'btn primary small' }, t.claim);
       claim.addEventListener('click', () => {
         void busy(claim, async () => {
           const { error } = await supabase.from('claims').insert({ item_id: item.id });
           if (error) {
-            if (error.code === '23505') notify('Someone just claimed this one.', 'error');
-            else if (error.code === '23503') notify('That idea was just removed from the list.', 'error');
+            if (error.code === '23505') notify(t.claimTaken, 'error');
+            else if (error.code === '23503') notify(t.claimGone, 'error');
             else {
               console.error(error);
-              notify("Couldn't claim that. Please try again.", 'error');
+              notify(t.claimFailed, 'error');
             }
           } else {
-            notify(`Claimed. ${owner.display_name} won't see it.`);
+            notify(t.claimed(owner.display_name));
           }
           await load(item.id);
         });
       });
       claimRow.append(claim);
     } else if (claimedBy === me.id) {
-      const unclaim = h('button', { type: 'button', class: 'btn secondary small' }, 'Un-claim');
+      const unclaim = h('button', { type: 'button', class: 'btn secondary small' }, t.unclaim);
       unclaim.addEventListener('click', () => {
         void busy(unclaim, async () => {
           const { error } = await supabase
@@ -162,16 +156,16 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
             .eq('claimed_by', me.id);
           if (error) {
             console.error(error);
-            notify("Couldn't un-claim that. Please try again.", 'error');
+            notify(t.unclaimFailed, 'error');
           } else {
-            notify('Un-claimed. Someone else can get it now.');
+            notify(t.unclaimed);
           }
           await load(item.id);
         });
       });
-      claimRow.append(h('span', { class: 'badge mine' }, 'Claimed by you'), unclaim);
+      claimRow.append(h('span', { class: 'badge mine' }, t.claimedByYou), unclaim);
     } else {
-      claimRow.append(h('span', { class: 'badge' }, `Claimed by ${names.get(claimedBy) ?? 'someone'}`));
+      claimRow.append(h('span', { class: 'badge' }, t.claimedBy(names.get(claimedBy) ?? t.someone)));
     }
 
     if (me.is_admin) claimRow.append(adminDelete(item, owner));
@@ -190,18 +184,18 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
 
   function adminDelete(item: FamilyItem, owner: Person): HTMLElement {
     const slot = h('span', { class: 'admin-slot' });
-    const open = h('button', { type: 'button', class: 'btn quiet small' }, 'Delete (admin)');
+    const open = h('button', { type: 'button', class: 'btn quiet small' }, t.adminDelete);
     open.addEventListener('click', () => {
-      const yes = h('button', { type: 'button', class: 'btn danger small' }, 'Delete');
-      const no = h('button', { type: 'button', class: 'btn secondary small' }, 'Cancel');
+      const yes = h('button', { type: 'button', class: 'btn danger small' }, t.delete);
+      const no = h('button', { type: 'button', class: 'btn secondary small' }, t.cancel);
       yes.addEventListener('click', () => {
         void busy(yes, async () => {
           const { error } = await supabase.from('items').delete().eq('id', item.id);
           if (error) {
             console.error(error);
-            notify("Couldn't delete that. Please try again.", 'error');
+            notify(t.deleteFailed, 'error');
           } else {
-            notify('Deleted.');
+            notify(t.deleted);
           }
           await load();
         });
@@ -211,7 +205,7 @@ export function renderFamily(root: HTMLElement, ctx: FamilyContext): void {
         open.focus();
       });
       slot.replaceChildren(
-        h('span', { class: 'confirm-text' }, `Delete from ${owner.display_name}'s list for everyone?`),
+        h('span', { class: 'confirm-text' }, t.adminDeleteQuestion(owner.display_name)),
         yes,
         no,
       );

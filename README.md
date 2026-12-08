@@ -5,6 +5,7 @@ An invite-only Christmas wishlist for the family. Everyone adds gift ideas to th
 - **Frontend:** Vite + vanilla TypeScript, supabase-js v2, three.js (falling snow plus a papercraft sleigh banner)
 - **Backend:** Supabase (Postgres, Auth, row-level security). There's no custom server.
 - **Hosting:** GitHub Pages, deployed by GitHub Actions
+- **Languages:** English and Polish, switched with the flags in the top corner. A phone set to Polish starts in Polish; the choice is remembered on each device.
 - **Login:** your own email address plus one shared **family password**, a memorable silly sentence like "37 sneaky penguins juggle sprouts". Only the email addresses in `family.json` (added with `npm run members:add`) have accounts. Public sign-ups are off and the site never sends an email.
 
 ## Prerequisites
@@ -42,6 +43,7 @@ Supabase Studio, the local database UI, is at <http://127.0.0.1:54323>. If `npm 
 - `src/views/login.ts`: email + family password (`signInWithPassword`). A wrong password and an email that isn't on the list get the same message. `src/password.ts` lower-cases the password and squashes spaces first, so phones' auto-capitals don't matter; the member scripts store it the same way. The client ignores tokens in the URL (`detectSessionInUrl: false`), so no link can log anyone in.
 - `src/views/my-list.ts`: add, edit and delete your own ideas and change your display name. It never requests claims.
 - `src/views/family.ts`: everyone else's lists, with Claim / Un-claim, a "You're getting" summary, and admin delete.
+- `src/i18n.ts`: every piece of on-screen text, in English and Polish (TypeScript makes sure both have the same keys). Views read `t.someKey` when they draw; switching language redraws the current screen. The Polish text never declines family members' names or needs to know their gender: "Zarezerwowane: Anna", not "Zarezerwowała Anna".
 - `src/dom.ts`: the only way the app builds HTML. User text always goes in as text nodes, never as markup. External links must pass `safeHttpUrl` (http/https only) and open with `rel="noopener noreferrer"`.
 - `src/database.types.ts` is generated: after changing a migration, run `npm run db:reset && npm run db:types`.
 - The production build adds a Content-Security-Policy meta tag (`vite.config.ts`). Scripts and styles may only come from the site itself, and network calls may only go to `VITE_SUPABASE_URL`.
