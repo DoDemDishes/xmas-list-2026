@@ -143,14 +143,30 @@ step('Pushing the auth settings: email + password sign-in, no sign-ups (review a
 interactive('npx', ['supabase', 'config', 'push']);
 
 step('Checking the live auth settings');
+// Supabase restarts its auth server after a config push, so for a little while it still reports the old
+// settings (or doesn't answer). Keep asking for up to two minutes before calling it wrong.
 type AuthSettings = { disable_signup?: boolean; external?: Record<string, boolean> };
-const settingsRes = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publicKey } });
-if (!settingsRes.ok) fail(`Couldn't read ${url}/auth/v1/settings (HTTP ${settingsRes.status}). Is VITE_SUPABASE_ANON_KEY right?`);
-const settings = (await settingsRes.json()) as AuthSettings;
-const wrong = [
-  settings.external?.email !== true && 'email sign-in is off',
-  settings.disable_signup !== true && 'sign-ups are allowed',
-].filter(Boolean);
+let wrong: string[] = [];
+let lastStatus = 0;
+for (let attempt = 0; attempt < 40; attempt++) {
+  if (attempt) await new Promise((done) => setTimeout(done, 3000));
+  const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publicKey } }).catch(() => null);
+  lastStatus = res?.status ?? 0;
+  if (!res?.ok) {
+    wrong = ['the settings page isn\'t answering'];
+    continue;
+  }
+  const settings = (await res.json()) as AuthSettings;
+  wrong = [
+    settings.external?.email !== true && 'email sign-in is off',
+    settings.disable_signup !== true && 'sign-ups are allowed',
+  ].filter((problem): problem is string => Boolean(problem));
+  if (!wrong.length) break;
+  if (attempt === 0) console.log('   waiting for Supabase to pick up the new settings…');
+}
+if (lastStatus === 401 || lastStatus === 403) {
+  fail(`Couldn't read ${url}/auth/v1/settings (HTTP ${lastStatus}). Is VITE_SUPABASE_ANON_KEY right?`);
+}
 if (wrong.length) {
   fail(
     `The hosted project's auth settings aren't right yet: ${wrong.join(', ')}.\n` +
